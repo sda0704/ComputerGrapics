@@ -1,13 +1,17 @@
 """Лабораторная работа 12. Вариант 33."""
 import math
+import sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
 folder=Path(__file__).resolve().parent
+sys.path.insert(0, str(folder.parent))
+from lb15.obj_export import save_obj
 W,H=900,540
 img=None
+mesh=None
 names=['Поверхность Безье','Поверхность Ду-Сабина']
 FONT=ImageFont.truetype('arial.ttf',16)
 cube=[(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
@@ -121,7 +125,7 @@ def render(original,original_faces,vertices,faces,yaw,pitch,show_original=True,s
 
 
 def build():
-    global img
+    global img, mesh
     try:
         points=[tuple(map(float,line.split())) for line in coordinates.get('1.0','end').splitlines() if line.strip()]
         if not 4<=len(points)<=144 or any(len(p)!=3 for p in points):
@@ -155,6 +159,7 @@ def build():
                 log.append(f'Шаг {i+1}: из {previous} граней получено {len(faces)}, точек {len(vertices)}.')
                 log.append('Точки первой уточненной грани: '+ '; '.join(str(tuple(round(v,4) for v in vertices[j])) for j in faces[0]))
         img=render(points,original_faces,vertices,faces,yaw,pitch,show_original.get(),show_refined.get(),f'{names[mode]}. Разбиений: {depth}')
+        mesh=("Bezier" if mode == 0 else "DooSabin", vertices, faces)
         picture.photo=ImageTk.PhotoImage(img);picture.config(image=picture.photo)
         details.delete('1.0','end');details.insert('1.0','\n'.join(log+[f'Результат: {len(vertices)} вершин, {len(faces)} граней.']))
     except ValueError as error:messagebox.showerror('Ошибка',str(error))
@@ -177,6 +182,11 @@ def step():
         if not 0<=n<4:raise ValueError('Для следующего шага задайте число от 0 до 3')
         iterations.delete(0,'end');iterations.insert(0,str(n+1));build()
     except ValueError as error:messagebox.showerror('Ошибка',str(error))
+
+
+def export_obj():
+    if mesh is not None:
+        save_obj([mesh], folder)
 
 
 def save_img(pbm=False):
@@ -212,6 +222,7 @@ def main():
     controls=tk.Frame(root);controls.pack()
     for text,command in [('Пример',example),('Построить',build),('Шаг',step),('PNG',save_img),('PBM',lambda: save_img(True))]:
         tk.Button(controls,text=text,command=command).pack(side=tk.LEFT,padx=4)
+    tk.Button(controls,text='OBJ',command=export_obj).pack(side=tk.LEFT,padx=4)
     show_original=tk.BooleanVar(value=True);show_refined=tk.BooleanVar(value=True)
     for text,var in [('Исходные вершины',show_original),('Уточненные вершины',show_refined)]:
         tk.Checkbutton(controls,text=text,variable=var,command=build).pack(side=tk.LEFT)

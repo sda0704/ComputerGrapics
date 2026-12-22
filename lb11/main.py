@@ -1,13 +1,17 @@
 """Лабораторная работа 11. Вариант 33."""
 import math
+import sys
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
 folder=Path(__file__).resolve().parent
+sys.path.insert(0, str(folder.parent))
+from lb15.obj_export import save_obj
 W,H=500,500
 img=None
+shape=None
 names=['Гексаэдр','Октаэдр']
 FONT=ImageFont.truetype('arial.ttf',17)
 
@@ -60,7 +64,7 @@ def render(kind,theta,phi,rho,d,scale,labels=True):
 
 
 def build():
-    global img
+    global img, shape
     try:
         theta,phi,rho,d,scale=[float(entry.get()) for entry in entries]
         if not all(math.isfinite(v) for v in [theta,phi,rho,d,scale]):
@@ -68,10 +72,33 @@ def build():
         if not (0<=phi<=180 and 1.1<rho<=100 and 0<d<rho-1 and 10<=scale<=500):
             raise ValueError('φ: 0-180; ρ: больше 1.1 и до 100; 0 < d < ρ-1; масштаб: 10-500')
         img,text=render(selector.current(),theta,phi,rho,d,scale,show_labels.get())
+        shape=selector.current()
         picture.photo=ImageTk.PhotoImage(img);picture.config(image=picture.photo)
         status.config(text=text)
     except ValueError as error:
         messagebox.showerror('Ошибка',str(error))
+
+
+def obj_model(kind):
+    vertices, _ = solid(kind)
+    if kind == 0:
+        faces = [[0,1,3,2], [4,6,7,5], [0,4,5,1],
+                 [2,3,7,6], [0,2,6,4], [1,5,7,3]]
+        return "Cube", vertices, faces
+    faces = []
+    for x in (0, 1):
+        for y in (2, 3):
+            for z in (4, 5):
+                face = [x, y, z]
+                if (x+y+z) % 2:
+                    face.reverse()
+                faces.append(face)
+    return "Octahedron", vertices, faces
+
+
+def export_obj():
+    if shape is not None:
+        save_obj([obj_model(shape)], folder)
 
 
 def save_img(pbm=False):
@@ -106,6 +133,7 @@ def main():
     tk.Button(top,text='Построить',command=build).pack(side=tk.LEFT,padx=4)
     tk.Button(top,text='PNG',command=save_img).pack(side=tk.LEFT,padx=4)
     tk.Button(top,text='PBM',command=lambda: save_img(True)).pack(side=tk.LEFT,padx=4)
+    tk.Button(top,text='OBJ',command=export_obj).pack(side=tk.LEFT,padx=4)
     show_labels=tk.BooleanVar(value=True)
     tk.Checkbutton(root,text='Номера вершин',variable=show_labels,command=build).pack()
     tk.Label(root,text='θ - азимут, φ - угол от оси Z (градусы); ρ - расстояние до центра, d - до экрана.').pack()
